@@ -3,19 +3,37 @@
 <head>
 <meta charset="utf-8">
 <title>Cronómetro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet">
 <style>
-  html, body { margin:0; background:transparent; font-family:'Segoe UI', Arial, sans-serif; overflow:hidden; }
+  /* Estilo HUD tipo GTA San Andreas: texto grande con contorno negro grueso, sin caja */
+  html, body { margin:0; background:transparent; font-family:'Lilita One', Impact, 'Arial Black', sans-serif; overflow:hidden; }
   .cartel {
-    display:inline-block; margin:14px; padding:14px 34px 16px; text-align:center;
-    background:#0a2a6b; color:#ffd500; border-radius:28px; border:4px solid #ffd500;
-    box-shadow:0 0 14px #ffd500, 0 0 30px rgba(255,213,0,.45), inset 0 0 14px rgba(255,213,0,.25);
+    display:inline-block; margin:14px 22px; padding:0; text-align:right; background:none;
+    --contorno: -3px -3px 0 #000, 3px -3px 0 #000, -3px 3px 0 #000, 3px 3px 0 #000,
+                0 -3px 0 #000, 0 3px 0 #000, -3px 0 0 #000, 3px 0 0 #000, 5px 6px 0 #000;
   }
-  .titulo { font-size:26px; font-weight:700; letter-spacing:3px; text-transform:uppercase; opacity:.9; }
-  .tiempo { font-size:78px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.05; text-shadow:0 0 10px rgba(255,213,0,.6); }
-  .tiempo .cs { font-size:44px; opacity:.85; }
-  .estado { font-size:18px; letter-spacing:2px; color:#fff; min-height:22px; }
-  .splits { margin-top:6px; font-size:22px; color:#fff; font-variant-numeric:tabular-nums; }
-  .pausado .tiempo { opacity:.6; }
+  .titulo {
+    font-size:34px; letter-spacing:2px; text-transform:uppercase; color:#e0a526;
+    text-shadow: var(--contorno); transform:skewX(-6deg);
+  }
+  .tiempo {
+    font-size:92px; line-height:1; color:#fff; font-variant-numeric:tabular-nums;
+    text-shadow: var(--contorno); transform:skewX(-6deg);
+  }
+  .tiempo .cs { font-size:52px; color:#e0a526; }
+  .estado {
+    font-size:22px; letter-spacing:3px; color:#7cc242; min-height:26px;
+    text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 3px 4px 0 #000;
+    transform:skewX(-6deg);
+  }
+  .splits {
+    margin-top:4px; font-size:26px; color:#fff; font-variant-numeric:tabular-nums;
+    text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 3px 4px 0 #000;
+    transform:skewX(-6deg);
+  }
+  .pausado .tiempo { color:#d9d9d9; }
+  .pausado .estado { color:#e0a526; }
 </style>
 </head>
 <body>
