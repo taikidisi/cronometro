@@ -92,8 +92,20 @@ function pausar(){ if (S.corriendo){ S.acumulado += Date.now() - S.inicio; S.cor
 function reiniciar(){ S = { corriendo:false, inicio:0, acumulado:0, splits:[] }; guardar(); }
 function vuelta(){ if (ahora() > 0){ S.splits.push(ahora()); guardar(); } }
 
+/* Fija el cronómetro en un tiempo dado: "2:33:02" (h:mm:ss) o "45:10" (mm:ss). Si estaba corriendo, sigue desde ahí. */
+function poner(txt){
+  const n = txt.split(':').map(Number);
+  if (n.length < 2 || n.length > 3 || n.some(isNaN)) return;
+  const [h, m, s] = n.length === 3 ? n : [0, n[0], n[1]];
+  S.acumulado = ((h * 60 + m) * 60 + s) * 1000;
+  S.inicio = Date.now();
+  guardar();
+}
+
 function comando(texto){
-  const c = texto.trim().toLowerCase().split(/\s+/)[0];
+  const partes = texto.trim().toLowerCase().split(/\s+/);
+  const c = partes[0];
+  if (['!set','!poner','!tiempo'].includes(c) && partes[1]) { poner(partes[1]); return; }
   if (['!start','!iniciar','!crono'].includes(c)) iniciar();
   else if (['!pausa','!pause','!stop'].includes(c)) pausar();
   else if (['!reset','!reiniciar'].includes(c)) reiniciar();
