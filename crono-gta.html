@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cronómetro</title>
+<style>
+  html, body { margin:0; background:transparent; font-family:'Segoe UI', Arial, sans-serif; overflow:hidden; }
+  .cartel {
+    display:inline-block; margin:14px; padding:14px 34px 16px; text-align:center;
+    background:#0a2a6b; color:#ffd500; border-radius:28px; border:4px solid #ffd500;
+    box-shadow:0 0 14px #ffd500, 0 0 30px rgba(255,213,0,.45), inset 0 0 14px rgba(255,213,0,.25);
+  }
+  .titulo { font-size:26px; font-weight:700; letter-spacing:3px; text-transform:uppercase; opacity:.9; }
+  .tiempo { font-size:78px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.05; text-shadow:0 0 10px rgba(255,213,0,.6); }
+  .tiempo .cs { font-size:44px; opacity:.85; }
+  .estado { font-size:18px; letter-spacing:2px; color:#fff; min-height:22px; }
+  .splits { margin-top:6px; font-size:22px; color:#fff; font-variant-numeric:tabular-nums; }
+  .pausado .tiempo { opacity:.6; }
+</style>
+</head>
+<body>
+<div class="cartel" id="cartel">
+  <div class="titulo" id="titulo">GTA</div>
+  <div class="tiempo" id="tiempo">00:00:00<span class="cs">.00</span></div>
+  <div class="estado" id="estado">LISTO</div>
+  <div class="splits" id="splits"></div>
+</div>
+
+<script>
+/* ---------- Config por URL ----------
+   ?twitch=taiki_02   canal de Twitch a escuchar
+   &kick=125474114    ID del chatroom de Kick (opcional, "0" lo desactiva)
+   &titulo=GTA        texto superior
+   &key=gta           clave para guardar el tiempo (útil si usás varios cronómetros)
+   &todos=1           si lo ponés, cualquiera del chat puede usar los comandos (por defecto solo vos y mods)
+*/
+const P = new URLSearchParams(location.search);
+const TWITCH = (P.get('twitch') || 'taiki_02').toLowerCase();
+const KICK   = P.get('kick') || '125474114';
+const TITULO = P.get('titulo') || 'GTA';
+const KEY    = 'crono_' + (P.get('key') || 'gta');
+const TODOS  = P.get('todos') === '1';
+document.getElementById('titulo').textContent = TITULO;
+
+/* ---------- Estado (se guarda aunque recargues OBS) ---------- */
+let S = { corriendo:false, inicio:0, acumulado:0, splits:[] };
+try { const g = JSON.parse(localStorage.getItem(KEY)); if (g) S = g; } catch(e){}
+const guardar = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
+const ahora = () => S.acumulado + (S.corriendo ? Date.now() - S.inicio : 0);
+
+function fmt(ms){
+  const cs = Math.floor(ms/10) % 100, s = Math.floor(ms/1000) % 60,
+        m = Math.floor(ms/60000) % 60, h = Math.floor(ms/3600000);
+  const p = n => String(n).padStart(2,'0');
+  return { base: `${p(h)}:${p(m)}:${p(s)}`, cs: '.'+p(cs) };
+}
+
+function pintar(){
+  const t = fmt(ahora());
+  document.getElementById('tiempo').innerHTML = t.base + '<span class="cs">' + t.cs + '</span>';
+  const c = document.getElementById('cartel');
+  const estado = document.getElementById('estado');
+  if (S.corriendo) { c.classList.remove('pausado'); estado.textContent = 'EN CURSO'; }
+  else if (S.acumulado > 0) { c.classList.add('pausado'); estado.textContent = 'PAUSADO'; }
+  else { c.classList.remove('pausado'); estado.textContent = 'LISTO'; }
+  document.getElementById('splits').innerHTML = S.splits.slice(-3)
+    .map((v,i,a) => { const n = S.splits.length - a.length + i + 1; const f = fmt(v); return `#${n}  ${f.base}${f.cs}`; }).join('<br>');
+}
+setInterval(pintar, 50); pintar();
+
+/* ---------- Acciones ---------- */
+function iniciar(){ if (!S.corriendo){ S.corriendo = true; S.inicio = Date.now(); guardar(); } }
+function pausar(){ if (S.corriendo){ S.acumulado += Date.now() - S.inicio; S.corriendo = false; guardar(); } }
+function reiniciar(){ S = { corriendo:false, inicio:0, acumulado:0, splits:[] }; guardar(); }
+function vuelta(){ if (ahora() > 0){ S.splits.push(ahora()); guardar(); } }
+
+function comando(texto){
+  const c = texto.trim().toLowerCase().split(/\s+/)[0];
+  if (['!start','!iniciar','!crono'].includes(c)) iniciar();
+  else if (['!pausa','!pause','!stop'].includes(c)) pausar();
+  else if (['!reset','!reiniciar'].includes(c)) reiniciar();
+  else if (['!vuelta','!split'].includes(c)) vuelta();
+}
+
+/* Atajos de teclado (por si abrís la página con "Interactuar" en OBS) */
+addEventListener('keydown', e => {
+  if (e.code === 'Space'){ S.corriendo ? pausar() : iniciar(); e.preventDefault(); }
+  if (e.key === 'r' || e.key === 'R') reiniciar();
+  if (e.key === 'v' || e.key === 'V') vuelta();
+});
+
+/* ---------- Twitch (anónimo, solo lectura) ---------- */
+function conectarTwitch(){
+  const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  ws.onopen = () => {
+    ws.send('CAP REQ :twitch.tv/tags');
+    ws.send('NICK justinfan' + Math.floor(Math.random()*90000+10000));
+    ws.send('JOIN #' + TWITCH);
+  };
+  ws.onmessage = ev => {
+    ev.data.split('\r\n').forEach(l => {
+      if (l.startsWith('PING')) { ws.send('PONG :tmi.twitch.tv'); return; }
+      const m = l.match(/^@([^ ]+) :([^!]+)![^ ]+ PRIVMSG #[^ ]+ :(.*)$/);
+      if (!m) return;
+      const tags = {}; m[1].split(';').forEach(t => { const [k,v] = t.split('='); tags[k]=v; });
+      const badges = tags['badges'] || '';
+      const autorizado = TODOS || badges.includes('broadcaster') || badges.includes('moderator') || m[2].toLowerCase() === TWITCH;
+      if (autorizado) comando(m[3]);
+    });
+  };
+  ws.onclose = () => setTimeout(conectarTwitch, 3000);
+}
+if (TWITCH && TWITCH !== '0') conectarTwitch();
+
+/* ---------- Kick (opcional, vía Pusher) ---------- */
+function conectarKick(){
+  const ws = new WebSocket('wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0&flash=false');
+  ws.onmessage = ev => {
+    const d = JSON.parse(ev.data);
+    if (d.event === 'pusher:connection_established'){
+      ws.send(JSON.stringify({ event:'pusher:subscribe', data:{ auth:'', channel:'chatrooms.' + KICK + '.v2' } }));
+    } else if (d.event === 'App\\Events\\ChatMessageEvent'){
+      const msg = JSON.parse(d.data);
+      const badges = ((msg.sender && msg.sender.identity && msg.sender.identity.badges) || []).map(b => b.type);
+      const autorizado = TODOS || badges.includes('broadcaster') || badges.includes('moderator');
+      if (autorizado) comando(msg.content || '');
+    }
+  };
+  ws.onclose = () => setTimeout(conectarKick, 3000);
+}
+if (KICK && KICK !== '0') conectarKick();
+</script>
+</body>
+</html>
